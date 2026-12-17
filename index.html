@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>施工單產生器</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #cbd5e1;
+    --chip-on: #2563eb;
+    --chip-off: #e2e8f0;
+    --danger: #dc2626;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #334155;
+      --chip-off: #334155;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  body {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: 120px;
+  }
+  header {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 10;
+    background: var(--primary);
+    color: #fff;
+    padding: 14px 16px;
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+  }
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 12px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .group { margin-bottom: 16px; }
+  .group:last-child { margin-bottom: 0; }
+  .group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .group-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .edit-btn {
+    background: none;
+    border: none;
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 8px;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    padding: 10px 14px;
+    border-radius: 999px;
+    background: var(--chip-off);
+    color: var(--text);
+    font-size: 15px;
+    border: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .chip.on { background: var(--chip-on); color: #fff; }
+  .chip.editing { background: var(--card); border: 1px solid var(--danger); color: var(--danger); }
+  .chip-add {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .chip-add input, .field input[type="text"], .field input[type="time"], input.plain {
+    flex: 1;
+    width: 100%;
+    font-size: 17px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--text);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  .field > label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .btn {
+    padding: 12px 16px;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--primary);
+    color: #fff;
+    white-space: nowrap;
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--primary);
+    border: 1px solid var(--primary);
+  }
+  .section-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0 0 10px;
+  }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .preview {
+    white-space: pre-wrap;
+    font-family: ui-monospace, Menlo, Consolas, "Noto Sans Mono CJK TC", monospace;
+    font-size: 14px;
+    line-height: 1.6;
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 12px;
+    min-height: 120px;
+    border: 1px dashed var(--border);
+  }
+  .footer-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    gap: 8px;
+    z-index: 10;
+  }
+  .footer-bar .btn { flex: 1; padding: 14px; font-size: 16px; }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 100px;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<header>施工單產生器</header>
+
+<main>
+
+  <!-- 基本資訊 -->
+  <div class="card">
+    <div class="row">
+      <div class="field">
+        <label for="date">進廠日期</label>
+        <input type="text" id="date" placeholder="115.12.18" inputmode="numeric">
+        <div class="hint">開啟時自動帶入今天（民國年）</div>
+      </div>
+      <div class="field">
+        <label for="workHours">工單時間</label>
+        <input type="text" id="workHours" value="9-18" inputmode="text">
+      </div>
+    </div>
+  </div>
+
+  <!-- 人員與廠區 -->
+  <div class="card">
+    <div class="slot" data-slot="entrant"></div>
+    <div class="slot" data-slot="plant"></div>
+    <div class="slot" data-slot="area"></div>
+    <div class="slot" data-slot="content"></div>
+  </div>
+
+  <!-- 組員與 Leader -->
+  <div class="card">
+    <div class="slot" data-slot="members"></div>
+    <div class="slot" data-slot="leader"></div>
+  </div>
+
+  <!-- 時間 -->
+  <div class="card">
+    <div class="row">
+      <div class="field">
+        <label for="inTime">進廠時間</label>
+        <input type="time" id="inTime" value="08:56">
+      </div>
+      <div class="field">
+        <label for="outTime">離廠時間</label>
+        <input type="time" id="outTime" value="17:00">
+      </div>
+    </div>
+    <div class="slot" data-slot="otTime" style="margin-top:14px"></div>
+  </div>
+
+  <!-- 作業內容 -->
+  <div class="card">
+    <div class="slot" data-slot="steps"></div>
+  </div>
+
+  <!-- 異常回報 -->
+  <div class="card">
+    <div class="slot" data-slot="abnormal"></div>
+  </div>
+
+  <!-- 預覽 -->
+  <div class="card">
+    <p class="section-title">文字預覽</p>
+    <div class="preview" id="preview"></div>
+  </div>
+
+</main>
+
+<div class="footer-bar">
+  <button class="btn btn-ghost" id="resetBtn">清除</button>
+  <button class="btn" id="copyBtn">一鍵複製</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  const STORE_KEY = "workReportData_v3";
+
+  // ===== 群組設定 =====
+  // type: single = 點選一個；multi = 可多選
+  const GROUPS = [
+    { key: "entrant", label: "進廠人員", type: "single" },
+    { key: "plant",   label: "施工廠區", type: "single" },
+    { key: "area",    label: "施工區域", type: "single" },
+    { key: "content", label: "施工內容", type: "single" },
+    { key: "members", label: "組員（可多選）", type: "multi" },
+    { key: "leader",  label: "Leader", type: "single" },
+    { key: "otTime",  label: "加班時間（一律從 18:00 起，每級 30 分鐘）", type: "single" },
+    { key: "steps",   label: "作業內容（可多選，依順序編號）", type: "multi" },
+    { key: "abnormal", label: "異常回報", type: "single" }
+  ];
+
+  // ===== 預設資料 =====
+  const DEFAULT_LISTS = {
+    entrant:  ["士廷", "辰芫", "宥勝", "娟娟", "世承"],
+    plant:    ["F18", "F17", "F16"],
+    area:     ["F18 p9", "F18 p8", "F18 p7"],
+    content:  ["T-L/P", "PM", "維修"],
+    members:  ["辰芫", "宥勝", "娟娟", "世承", "士廷"],
+    leader:   ["辰芫", "宥勝", "娟娟", "世承", "士廷"],
+    otTime:   ["NA", "18:00-18:30", "18:00-19:00", "18:00-19:30", "18:00-20:00",
+               "18:00-20:30", "18:00-21:00", "18:00-21:30", "18:00-22:00"],
+    steps:    ["T-L/P opening", "測保壓", "維持6S工作環境"],
+    abnormal: ["NA"]
+  };
+
+  // 預設選取值
+  const DEFAULT_SINGLE = {
+    entrant: "士廷", plant: "F18", area: "F18 p9", content: "T-L/P",
+    leader: "辰芫", otTime: "NA", abnormal: "NA"
+  };
+
+  // ===== 狀態 =====
+  let lists = loadLists();
+  let single = { ...DEFAULT_SINGLE };
+  let multi = {
+    members: new Set(lists.members),
+    steps: new Set(lists.steps)
+  };
+  let editing = {};
+
+  // ===== 儲存 =====
+  function loadLists() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (saved && saved.lists) return saved.lists;
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(DEFAULT_LISTS));
+  }
+  function saveLists() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({ lists }));
+    } catch (e) {}
+  }
+
+  // ===== 工具 =====
+  const $ = (id) => document.getElementById(id);
+
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), 1600);
+  }
+
+  // 西元 -> 民國 yyy.mm.dd
+  function toROCDate(d) {
+    const y = d.getFullYear() - 1911;
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}.${m}.${day}`;
+  }
+
+  // ===== 繪製群組（點亮式按鈕 + 新增 / 刪除） =====
+  function renderGroup(g) {
+    const slot = document.querySelector(`[data-slot="${g.key}"]`);
+    if (!slot) return;
+    slot.innerHTML = "";
+    slot.className = "group";
+
+    // 標題列
+    const head = document.createElement("div");
+    head.className = "group-head";
+    const title = document.createElement("span");
+    title.className = "group-title";
+    title.textContent = g.label;
+    const editBtn = document.createElement("button");
+    editBtn.className = "edit-btn";
+    editBtn.textContent = editing[g.key] ? "完成" : "編輯";
+    editBtn.addEventListener("click", () => {
+      editing[g.key] = !editing[g.key];
+      renderGroup(g);
+    });
+    head.appendChild(title);
+    head.appendChild(editBtn);
+    slot.appendChild(head);
+
+    // 選項按鈕
+    const chips = document.createElement("div");
+    chips.className = "chips";
+    lists[g.key].forEach((item) => {
+      const on = g.type === "single" ? single[g.key] === item : multi[g.key].has(item);
+      const b = document.createElement("button");
+      b.className = "chip" + (on ? " on" : "") + (editing[g.key] ? " editing" : "");
+      b.textContent = editing[g.key] ? `${item} ✕` : item;
+      b.addEventListener("click", () => {
+        if (editing[g.key]) {
+          deleteItem(g, item);
+        } else {
+          toggleItem(g, item);
+        }
+      });
+      chips.appendChild(b);
+    });
+    slot.appendChild(chips);
+
+    // 新增列
+    const addRow = document.createElement("div");
+    addRow.className = "chip-add";
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.placeholder = `新增${g.label.replace(/（.*）/, "")}`;
+    const addBtn = document.createElement("button");
+    addBtn.className = "btn btn-ghost";
+    addBtn.textContent = "新增";
+    const doAdd = () => addItem(g, inp.value);
+    addBtn.addEventListener("click", doAdd);
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") doAdd(); });
+    addRow.appendChild(inp);
+    addRow.appendChild(addBtn);
+    slot.appendChild(addRow);
+  }
+
+  function renderAll() {
+    GROUPS.forEach(renderGroup);
+    update();
+  }
+
+  // ===== 點選 / 刪除 / 新增 =====
+  function toggleItem(g, item) {
+    if (g.type === "single") {
+      single[g.key] = item;
+    } else {
+      if (multi[g.key].has(item)) multi[g.key].delete(item);
+      else multi[g.key].add(item);
+    }
+    renderAll();
+  }
+
+  function deleteItem(g, item) {
+    if (!confirm(`確定要刪除「${item}」嗎？`)) return;
+    lists[g.key] = lists[g.key].filter((x) => x !== item);
+    if (g.type === "single") {
+      if (single[g.key] === item) single[g.key] = lists[g.key][0] || "";
+    } else {
+      multi[g.key].delete(item);
+    }
+    saveLists();
+    renderAll();
+  }
+
+  function addItem(g, raw) {
+    const v = (raw || "").trim();
+    if (!v) return;
+    if (!lists[g.key].includes(v)) lists[g.key].push(v);
+    if (g.type === "single") single[g.key] = v;
+    else multi[g.key].add(v);
+    saveLists();
+    renderAll();
+  }
+
+  // ===== 組裝文字 =====
+  function getSingle(key) {
+    return single[key] || "NA";
+  }
+  function getMulti(key) {
+    return lists[key].filter((x) => multi[key].has(x));
+  }
+
+  function buildText() {
+    const L = [];
+    L.push(`進廠日期：${$("date").value.trim() || "NA"}`);
+    L.push(`進廠人員：${getSingle("entrant")}`);
+    L.push(`施工廠區：${getSingle("plant")}`);
+    L.push(`施工區域：${getSingle("area")}`);
+    L.push(`施工內容：${getSingle("content")}`);
+
+    const mem = getMulti("members");
+    L.push(`組員：${mem.length ? mem.join("、") : "NA"}`);
+    L.push(`Leader：${getSingle("leader")}`);
+    L.push(`進廠時間：${$("inTime").value || "NA"}`);
+    L.push(`離廠時間：${$("outTime").value || "NA"}`);
+    L.push(`加班時間：${getSingle("otTime")}`);
+
+    L.push(`作業內容：`);
+    const steps = getMulti("steps");
+    if (steps.length === 0) {
+      L.push("NA");
+    } else {
+      steps.forEach((s, i) => L.push(`${i + 1}.${s}`));
+    }
+
+    L.push(`異常回報：${getSingle("abnormal")}`);
+    L.push(`工單時間 ${$("workHours").value.trim() || "NA"}`);
+    return L.join("\n");
+  }
+
+  function update() {
+    $("preview").textContent = buildText();
+  }
+
+  // ===== 複製 =====
+  async function copyText() {
+    const text = buildText();
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("已複製到剪貼簿");
+    } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast("已複製到剪貼簿"); }
+      catch (err) { toast("複製失敗，請長按預覽文字手動複製"); }
+      document.body.removeChild(ta);
+    }
+  }
+
+  // ===== 清除（回到預設選取，不刪除選項清單） =====
+  function resetAll() {
+    if (!confirm("確定要清除目前填寫的內容嗎？（選項清單會保留）")) return;
+    $("date").value = toROCDate(new Date());
+    $("inTime").value = "08:56";
+    $("outTime").value = "17:00";
+    $("workHours").value = "9-18";
+    single = { ...DEFAULT_SINGLE };
+    multi = {
+      members: new Set(lists.members),
+      steps: new Set(lists.steps)
+    };
+    editing = {};
+    renderAll();
+  }
+
+  // ===== 初始化 =====
+  function init() {
+    $("date").value = toROCDate(new Date());
+
+    ["date", "workHours", "inTime", "outTime"].forEach((id) => {
+      $(id).addEventListener("input", update);
+      $(id).addEventListener("change", update);
+    });
+
+    $("copyBtn").addEventListener("click", copyText);
+    $("resetBtn").addEventListener("click", resetAll);
+
+    // 確保目前選取值仍存在於清單中
+    GROUPS.forEach((g) => {
+      if (g.type === "single" && !lists[g.key].includes(single[g.key])) {
+        single[g.key] = lists[g.key][0] || "";
+      }
+      if (g.type === "multi") {
+        multi[g.key] = new Set(lists[g.key]);
+      }
+    });
+
+    renderAll();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
